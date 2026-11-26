@@ -1,0 +1,48 @@
+# Controlled relation vocabulary
+
+Use exactly one term per assertion. Pick the term whose definition matches the
+verb / comparison in the source sentence. When in doubt between two terms,
+choose the weaker one (e.g. `associated_with` over `causes`) and note the
+ambiguity in `relation_note`. Never upgrade a correlation to a cause.
+
+## Relations
+
+- increases: X raises the value/level/rate of Y (with a number when stated).
+- decreases: X lowers the value/level/rate of Y (with a number when stated).
+- causes: X brings about Y; the source states a causal mechanism or an
+  intervention experiment (not mere co-occurrence).
+- associated_with: X and Y co-occur / correlate; the source does NOT claim
+  causation. Use for "correlated", "linked", "related", "coincided with".
+- improves: X makes Y better by a stated metric (performance, accuracy, yield).
+- worsens: X makes Y worse by a stated metric.
+- inhibits: X suppresses / blocks a process or activity.
+- promotes: X enhances / enables a process or activity (without a numeric change).
+- requires: Y cannot occur / cannot be measured without X.
+- enables: X makes Y possible (method, tool, condition).
+- measures: X is the method/instrument used to measure Y.
+- reports: X (a study/paper) states Y as a finding. Use only when the assertion
+  is about what the paper says, not about the world.
+- compares: X is compared with Y on a stated dimension.
+- differs_from: X is different from Y in a stated respect.
+- equals: X is equal / equivalent to Y (within a stated tolerance).
+- contains: X contains / includes Y as a component.
+- is_a: X is an instance / subtype of Y.
+- occurs_in: X occurs in / is observed in context Y.
+- other: no term above fits. REQUIRED: write the exact relation phrase from
+  the source in `relation_note` (e.g. "is stable up to").
+
+## Mapping hints (source wording -> relation)
+
+- "increased by / rose / elevated" -> increases
+- "decreased by / fell / reduced" -> decreases
+- "led to / resulted in / induced / triggered" + intervention -> causes
+- "correlated with / associated with / linked to" -> associated_with
+- "outperformed / better than / higher accuracy" -> improves (with compares
+  if the comparison itself is the claim)
+- "inhibited / blocked / suppressed" -> inhibits
+- "required for / necessary for" -> requires
+- "was observed in / was found in" -> occurs_in
+- "consisted of / contained" -> contains
+- Comparative without a direction verb ("higher than", "lower than") ->
+  increases/decreases only if the direction is stated; otherwise use
+  `differs_from` and put the direction in the object text.
