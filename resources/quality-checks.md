@@ -1,8 +1,11 @@
 # Quality checks (reproducible decision criteria)
 
-Run all five checks on EVERY assertion. Record `pass` / `fail` + a one-line
-`reason` in the assertion's `checks` object. A check fails on the evidence
-below — not on a feeling.
+Run all seven checks on EVERY assertion. Record `pass` / `fail` + a
+one-line `reason` in the assertion's `checks` object. A check fails on the
+evidence below — not on a feeling. Q1–Q5 and Q7 are per-assertion and
+live in `checks` (`over_broad`, `evidence_sufficient`, `relation_correct`,
+`subject_correct`, `source_present`, `numbers_evidenced`); Q6 is per-run
+and is recorded in `change_log` (see below).
 
 ## Q1 — Over-broad assertion
 FAIL if any of these holds:
@@ -54,6 +57,34 @@ PASS otherwise. Fix: re-read the title page / case file; if truly absent,
 record `null` + an `unresolvable` entry — that is honest, not a fail, for
 title/authors/year, but the evidence location must always be present.
 
+## Q6 — Incomplete coverage (per run, not per assertion)
+FAIL if any of these holds:
+- a sentence of the target paragraph is not the `source_sentence` of any
+  assertion and is not noted as non-assertoric in `change_log`;
+- an assertion's `source_sentence` is not a sentence of the target
+  paragraph (wrong paragraph was split).
+PASS otherwise. Fix: re-read the uncovered sentence and split it, or
+record in `change_log` why it carries no assertion (pure transition,
+section pointer, restatement of a heading). Mechanical help:
+`scripts/validate.py ... --target /app/work/target-paragraph.txt` warns
+on every uncovered sentence. Record the audit in `change_log`, e.g.
+`{"step": "Step 2 coverage audit", "note": "8/8 target sentences covered
+by >=1 assertion; 0 non-assertoric"}`.
+
+## Q7 — Number without evidence (`checks.numbers_evidenced`)
+FAIL if any of these holds:
+- a number, percentage, or unit-bearing value in the assertion does not
+  appear in its evidence snippet;
+- the assertion rounds, converts, or re-units a number from the snippet
+  (split-rules S5 forbids this — copy numbers exactly as printed).
+PASS if every number in the assertion appears in the snippet, or follows
+from the snippet by arithmetic only (evidence-rules E4) with the
+derivation named in `evidence_note`. Fix: extend the snippet to include
+the number, or correct the assertion to the printed value. Mechanical
+help: `scripts/validate.py` warns on numbers missing from the snippet
+(arithmetic-derived numbers are warned too — clear them with an
+`evidence_note`, do not silence them by editing the assertion).
+
 ## Dedup / merge rule (applied before export)
 Normalise assertion text (lowercase, collapse whitespace, strip trailing
 punctuation). Exact normalised duplicates: keep the first, drop the rest,
@@ -61,11 +92,14 @@ note the merge in `change_log`. Near-duplicates differing by a qualifier or
 a number are NOT duplicates — keep both.
 
 ## Self-check the agent must run before finishing
-1. `python3 scripts/validate.py /app/output/result.json --paper /app/work/paper.txt`
-   exits 0.
+1. `python3 scripts/validate.py /app/output/result.json --paper /app/work/paper.txt --target /app/work/target-paragraph.txt`
+   exits 0 with no unexplained warnings (coverage Q6 and numbers Q7
+   warnings included).
 2. Every assertion can be checked by a stranger in under a minute from its
    location fields alone (spot-check two at random).
 3. No assertion text equals a whole paragraph (Q1 guard — the validator
    checks this mechanically).
 4. `status` matches the evidence: `complete` only if no assertion is
    unsupported and no check failed.
+5. `change_log` records the Step 2 coverage audit (Q6: sentences covered /
+   total) and every merge/fix/decision.
