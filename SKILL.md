@@ -77,6 +77,14 @@ Apply `resources/split-rules.md`. The rules in short:
   `relation` from the controlled vocabulary in `resources/relations.yaml`.
   If no relation in the vocabulary fits, use `other` and write the exact
   relation phrase in `relation_note` — never force a wrong relation type.
+- **Coverage audit (before leaving this step):** every sentence of the
+  target paragraph must be the `source_sentence` of at least one assertion,
+  or be explicitly noted as non-assertoric (a pure transition sentence, a
+  section pointer) in `change_log`. A sentence that contributed nothing and
+  is not noted is a missed claim — re-read it and split it, or record why
+  it carries no assertion. `scripts/validate.py --target
+  /app/work/target-paragraph.txt` lists uncovered sentences mechanically
+  (quality-check Q6).
 
 ### Step 3 — Bind minimal evidence (对得上)
 
@@ -108,8 +116,10 @@ Apply `resources/evidence-rules.md`. For every assertion:
 
 Apply every check in `resources/quality-checks.md` to each assertion and
 record the outcome per assertion (`checks: {over_broad, evidence_sufficient,
-relation_correct, subject_correct, source_present}` — each `pass` / `fail`
-with a one-line `reason`). The five named failure modes:
+relation_correct, subject_correct, source_present, numbers_evidenced}` —
+each `pass` / `fail` with a one-line `reason`). Coverage (Q6) is checked
+once per run, not per assertion, and recorded in `change_log`. The seven
+named failure modes:
 
 1. **Over-broad assertion** — a qualifier present in the source sentence was
    dropped, or two distinct claims were merged.
@@ -122,6 +132,14 @@ with a one-line `reason`). The five named failure modes:
    whole sample).
 5. **Missing source** — any of paper/authors/year/identifier/location missing
    or unverifiable.
+6. **Incomplete coverage (Q6)** — a sentence of the target paragraph
+   contributed no assertion and is not noted as non-assertoric in
+   `change_log`. Fix: re-read the sentence, split it, or record why it
+   carries no assertion (see Step 2 coverage audit).
+7. **Number without evidence (Q7)** — a number, unit, or percentage in the
+   assertion does not appear in its snippet (and is not derived from the
+   snippet by arithmetic, explained in `evidence_note`). Fix: extend the
+   snippet to include the number, or correct the assertion.
 
 Then run the mechanical validator (it never passes a bad export silently):
 
@@ -172,9 +190,56 @@ Top-level shape (plus every field the case's `output_contract` requires):
   check failed). Never `high` for an unsupported assertion.
 - Save a partial `result.json` early (after Step 2) and overwrite it as work
   improves — never leave `/app/output/` empty if the run is interrupted.
+- **Before serializing, run the single final checklist once**
+  (`resources/step-checklist.md`): it verifies Steps 1–5 in one pass.
+  Do not run a checklist after every step — the core work (Steps 1–5) is
+  where the score lives, and repeated verification loops cost budget
+  without adding checks. If the final checklist fails, fix the named
+  step and re-run the checklist once.
 - Keep a human-readable copy alongside it: `/app/output/nanopublications.md`
   (one section per assertion: assertion, evidence, location, source chain).
   The JSON is authoritative; the Markdown is for reviewers.
+
+### Step 6 — Serialize to TriG (读得懂 / 追得回) — mechanical, once, last
+
+Derive the standards-shaped export from `result.json` — one
+nanopublication per assertion, TriG, with the four graphs defined in
+`resources/nanopub-format.md` (head, assertion, provenance, publication
+info). Run this step ONCE, after `validate.py` exits 0, and treat it as a
+mechanical conversion, not as a reason to re-do the core work:
+
+```bash
+python3 scripts/nanopub.py /app/output/result.json --out /app/output/nanopublications.trig
+```
+
+- The script self-checks before writing (4 graphs per nanopublication,
+  balanced braces, every assertion id present) and exits non-zero on
+  failure. If it fails, fix `result.json` and re-run — never hand-edit
+  the `.trig` file; it is a derived artifact and `result.json` stays
+  authoritative. A TriG failure is a field error in `result.json`, never
+  a reason to re-split assertions or re-bind evidence: fix the named
+  field, re-run `validate.py`, then re-run this one command.
+- Unsupported assertions are serialized too, with `evidenceStatus
+  "unsupported"` in their provenance graph and no snippet triple — no
+  evidence is invented to fill the gap.
+- For a byte-identical re-run (reproducibility check), pin the creation
+  timestamp: add `--created 2026-11-27T00:00:00Z` (any ISO-8601 UTC
+  timestamp). Without it, two runs differ only in `dcterms:created`.
+- Pass `--base-uri <your persistent namespace>` when publishing
+  nanopublications for real; the default `https://example.org/nanopub/`
+  is a non-resolving placeholder.
+
+### Step 7 — Final review (single checklist, `resources/step-checklist.md`)
+
+This is the same single checklist run from Step 5, repeated once after
+Step 6: spot-check two assertions at random (a stranger finds each
+snippet from its location fields alone in under a minute); confirm no
+field contains a guessed author, year, DOI, or number; confirm
+`nanopublications.md` matches `result.json` and the `.trig` file was
+regenerated after the last `result.json` change; record merges, fixes,
+and decisions in `change_log`. If a check fails here, correct
+`result.json`, re-run Steps 5–6 once, and note the correction in
+`change_log` — then stop: do not loop the review.
 
 ## Failure modes — what to do instead of guessing
 
@@ -187,16 +252,22 @@ Top-level shape (plus every field the case's `output_contract` requires):
 | Two sources conflict | Keep both assertions, note the conflict in `uncertainty`, do not silently pick one. |
 | Metadata (author/year/version) not in the paper | `null` + note; never infer from memory or the filename. |
 | Validator reports a non-verbatim snippet | Re-copy the snippet from the extracted text, or mark unsupported. |
+| `nanopub.py` fails (non-zero exit) | Fix `result.json` and re-run; never hand-edit the `.trig` file. If the base URI is rejected, pass a `--base-uri` ending in `/` or `#`. |
 
 ## Determinism and budgets
 
 - Splitting and binding rules are deterministic given the same paragraph; the
   same input must produce the same ids in the same order. Re-running the
-  validator on the same file always gives the same result.
+  validator on the same file always gives the same result. Re-running
+  `nanopub.py` on the same `result.json` with a pinned `--created`
+  timestamp gives byte-identical TriG (see `resources/nanopub-format.md`).
 - Work inside the platform budget (64 model requests, 900 s, 16 384 tokens per
   response). Process the target paragraph(s) first; only widen to the full
   paper if an assertion needs context. Save partial output before any
-  long step.
+  long step. **Core first:** finish Steps 1–5 (split, bind, check, export)
+  before touching TriG — the core is where the score lives, and TriG is a
+  single mechanical command at the end. Run the checklist once, not after
+  every step.
 
 ## Resources in this Skill
 
@@ -204,14 +275,25 @@ Top-level shape (plus every field the case's `output_contract` requires):
 - `resources/relations.yaml` — controlled relation vocabulary + mapping rules.
 - `resources/split-rules.md` — assertion-splitting rules with worked cases.
 - `resources/evidence-rules.md` — minimal-evidence and location rules.
-- `resources/quality-checks.md` — the five failure modes with reproducible
+- `resources/quality-checks.md` — the seven failure modes with reproducible
   decision criteria, plus dedup/merge rules.
+- `resources/nanopub-format.md` — the nanopublication four-graph model
+  (head + assertion / provenance / publication info), URI minting,
+  relation→predicate mapping, and the TriG template.
+- `resources/step-checklist.md` — the single final checklist: what each
+  step must have produced and how to verify it in one pass. Run once
+  after Step 5 (and once more after Step 6), not after every step.
 - `resources/examples.md` — 20 labelled EXAMPLE assertions (from the Skill's
-  own sample paragraph, not from any official case).
+  own sample paragraph, not from any official case) + an end-to-end worked
+  example on a second sample paragraph (Appendix B) + a third worked
+  example with table evidence and a causal chain (Appendix C).
 - `scripts/extract.py` — PDF → text extractor (pdftotext if present, else
   honest failure). Python 3 stdlib only.
 - `scripts/validate.py` — schema + verbatim-evidence + dedup validator.
   Python 3 stdlib only; exit 0 = pass.
+- `scripts/nanopub.py` — `result.json` → TriG serializer (head / assertion /
+  provenance / publication-info graphs per nanopublication) with a built-in
+  self-check. Python 3 stdlib only; exit 0 = written and self-checked.
 
 ## Environment and fallbacks
 
