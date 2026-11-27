@@ -65,6 +65,20 @@ extra spaces) and merge exact duplicates, keeping the first id and noting the
 merge in `change_log`. Near-duplicates that differ only by a qualifier are
 NOT duplicates — keep both (they differ in truth conditions).
 
+## Rule S11 — Comparisons: one comparison assertion, values stay separate
+`X is higher / better / larger than Y` is ONE assertion about the
+comparison itself (relation `differs_from`, or `increases`/`decreases` /
+`improves` when the direction and the metric are stated), with the two
+compared values in the object text. The two underlying value assertions
+("X is 94%", "Y is 61%") are separate assertions ONLY when both values
+are stated in the paper — never invent the missing value to complete the
+pair. A comparison that follows from two stated values by arithmetic only
+is `indirect` (evidence-rules E4) and `confidence` at most `medium`.
+Example: "Pt/Al2O3 converted 94% of NO, compared with 61% for Cu-ZSM-5."
+-> A1: Pt/Al2O3 converted 94% of NO. A2: Cu-ZSM-5 converted 61% of NO.
+A3: Pt/Al2O3 converted more NO than Cu-ZSM-5 (94% versus 61%)
+(`differs_from`, indirect, medium).
+
 ## Worked mini-case
 Source sentence: "At 25 °C, catalyst C increased the yield of product P
 by 32% compared with the control, and reduced reaction time from 6 h to 2 h."
