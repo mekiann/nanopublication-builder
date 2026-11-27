@@ -64,6 +64,15 @@ snippet is the result paragraph; the definition's location goes in
 `evidence_note` ("subject defined p. 2, Methods, para 1"). Do not join
 non-contiguous text into one snippet and pretend it is contiguous.
 
+## Rule E9 — Every number in the assertion must be evidenced
+A number, percentage, or unit-bearing value in the `assertion` text must
+appear in the evidence `snippet`, or follow from it by arithmetic only
+(E4) with the derivation named in `evidence_note`. Copy numbers exactly
+as printed (split-rules S5): never round, convert units, or drop "~" /
+"±" / "approximately". The validator warns on any assertion number
+missing from its snippet (quality-check Q7); a warning cleared by an
+`evidence_note` is honest, a warning ignored is a failed check.
+
 ## Locating paragraphs
 Count paragraphs within the printed section, starting at 1 for the first
 paragraph after the section heading. Figure/table captions are not
