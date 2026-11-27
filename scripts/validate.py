@@ -4,13 +4,19 @@
 Checks: JSON parses; required top-level fields; assertion ids unique and
 in order; relations in the controlled vocabulary (resources/relations.yaml
 is read when present, otherwise a built-in copy); per-assertion checks
-fields; evidence snippets are verbatim substrings of the paper text
-(--paper); no assertion equals a whole paragraph; no duplicate assertions
-after normalisation; confidence rules (unsupported => low).
+fields (Q1-Q5 plus Q7 numbers_evidenced); evidence snippets are verbatim
+substrings of the paper text (--paper); no assertion equals a whole
+paragraph; no duplicate assertions after normalisation; confidence rules
+(unsupported => low). Warnings (do not fail the run, must be explained in
+uncertainty): Q6 coverage (--target: target-paragraph sentences with no
+assertion), numbers in an assertion missing from its snippet (Q7, unless
+evidence_note names an arithmetic derivation), subject words absent from
+the snippet (Q4 risk).
 
 Usage:
   python3 scripts/validate.py /app/output/result.json --paper /app/work/paper.txt
   python3 scripts/validate.py result.json            # without paper text
+  python3 scripts/validate.py result.json --paper paper.txt --target target-paragraph.txt
 
 Exit 0 = pass (warnings allowed, printed). Exit 1 = errors found.
 """
@@ -26,7 +32,28 @@ BUILTIN_RELATIONS = {
     "occurs_in", "other",
 }
 CHECKS = ["over_broad", "evidence_sufficient", "relation_correct",
-          "subject_correct", "source_present"]
+          "subject_correct", "source_present", "numbers_evidenced"]
+# Words ignored when checking whether the subject appears in the snippet.
+STOPWORDS = {"with", "from", "that", "this", "these", "those", "were",
+             "been", "being", "into", "over", "under", "between", "their",
+             "they", "them", "such", "than", "then", "also", "only"}
+
+
+def split_sentences(text):
+    """Naive sentence split for the Q6 coverage check (period / ! / ?)."""
+    flat = re.sub(r"\s+", " ", text).strip()
+    parts = re.split(r"(?<=[.!?])\s+", flat)
+    return [p.strip() for p in parts if len(p.strip()) > 3]
+
+
+def numbers_in(text):
+    """Number tokens in an assertion: standalone integers/decimals.
+
+    Word-boundary aware, so subscripts inside chemical formulae (the 2
+    and 3 in Al2O3) are not treated as quantities. A number followed by
+    % or a unit still counts (94 in "94%").
+    """
+    return re.findall(r"(?<![A-Za-z0-9])\d+(?:\.\d+)?(?![A-Za-z0-9])", text)
 
 
 def load_relations(script_dir):
@@ -65,6 +92,14 @@ def main(argv):
         else:
             print(f"warning: paper file not found: {paper_path} "
                   f"(verbatim-snippet check skipped)")
+    target_text = None
+    if "--target" in argv:
+        target_path = Path(argv[argv.index("--target") + 1])
+        if target_path.exists():
+            target_text = target_path.read_text(encoding="utf-8", errors="replace")
+        else:
+            print(f"warning: target file not found: {target_path} "
+                  f"(coverage check skipped)")
     errors, warnings = [], []
 
     try:
@@ -161,6 +196,42 @@ def main(argv):
                               f"substring of the paper text")
         if npub.get("confidence") == "high" and ev.get("support") != "direct":
             errors.append(f"{tag}: confidence 'high' requires direct evidence")
+        # Q7: every number in the assertion must be evidenced by the snippet
+        # (or arithmetic-derived, named in evidence_note).
+        nums = numbers_in(assertion)
+        flat_snippet = re.sub(r"\s+", " ", snippet)
+        note = str(ev.get("evidence_note", "")).lower()
+        missing = [n for n in nums if n not in flat_snippet]
+        if missing and "arithmetic" not in note:
+            warnings.append(f"{tag}: number(s) {missing} in assertion but "
+                            f"not in evidence snippet (Q7; explain an "
+                            f"arithmetic derivation in evidence_note or fix)")
+        # Q4 risk: no subject word appears in the snippet at all.
+        subj_words = [w.strip(".,;:()\"'").lower()
+                      for w in str(npub.get("subject", "")).split()]
+        subj_words = [w for w in subj_words
+                      if len(w) >= 4 and w not in STOPWORDS]
+        if subj_words and snippet:
+            flat_low = flat_snippet.lower()
+            if not any(w in flat_low for w in subj_words):
+                warnings.append(f"{tag}: no subject word in evidence snippet "
+                                f"(Q4 risk: subject may not match evidence)")
+
+    # Q6 coverage: every target-paragraph sentence must be the
+    # source_sentence of >=1 assertion (or noted non-assertoric).
+    if target_text is not None:
+        covered = {normalise(str(n.get("source_sentence", "")))
+                   for n in nps}
+        for s in split_sentences(target_text):
+            if normalise(s) not in covered:
+                warnings.append(f"coverage (Q6): target sentence has no "
+                                f"assertion: {s[:100]}")
+        for n in nps:
+            ss = str(n.get("source_sentence", ""))
+            if ss and normalise(ss) not in \
+                    {normalise(s) for s in split_sentences(target_text)}:
+                warnings.append(f"{n.get('id')}: source_sentence is not a "
+                                f"sentence of the target paragraph (Q6)")
 
     # Unsupported assertions must be explained in unresolvable.
     unresolved = {str(u.get("item")) for u in data.get("unresolvable") or []}
