@@ -69,7 +69,9 @@ the TriG block quoted here is copied from that real output.
 - A06 — UNSUPPORTED EXAMPLE: "No swelling occurred in the anode beyond 500 cycles." — the paragraph only states that no swelling data were reported. Output form: evidence: null, confidence: low, unresolvable reason: `no_supporting_snippet`. (Absence of data is not evidence of absence — evidence-rules E7.)
 
 TriG serialization of A01 (real output of `scripts/nanopub.py`,
-`--created 2026-11-27T00:00:00Z`):
+`--created 2026-11-27T00:00:00Z` — excerpt; the full 4-graph form is
+shown in `resources/nanopub-format.md`, and the complete file is the
+12,134-byte output quoted above):
 
 ```trig
 <https://example.org/nanopub/EXAMPLE-sample-paragraph-B/A01#assertion> {
@@ -82,17 +84,12 @@ TriG serialization of A01 (real output of `scripts/nanopub.py`,
 }
 ```
 
-And the provenance graph of the unsupported A06 (no snippet invented):
-
-```trig
-<https://example.org/nanopub/EXAMPLE-sample-paragraph-B/A06#provenance> {
-  <https://example.org/nanopub/EXAMPLE-sample-paragraph-B/A06#assertion> prov:wasDerivedFrom <https://example.org/nanopub/EXAMPLE-sample-paragraph-B/source> ;
-    prov:wasGeneratedBy "nanopublication-builder skill" .
-  <https://example.org/nanopub/EXAMPLE-sample-paragraph-B/A06#assertion> ex:evidenceStatus "unsupported" ;
-    ex:unsupportedReason "no_supporting_snippet" .
-  <https://example.org/nanopub/EXAMPLE-sample-paragraph-B/A06#assertion> rdfs:comment "Sample paragraph B states no swelling data were reported for cycles beyond 500; absence of swelling cannot be asserted." .
-}
-```
+The unsupported A06 serializes with no snippet triple: its provenance
+graph carries `ex:evidenceStatus "unsupported"` and
+`ex:unsupportedReason "no_supporting_snippet"` plus the comment "Sample
+paragraph B states no swelling data were reported for cycles beyond
+500; absence of swelling cannot be asserted." (verbatim from the real
+output; full file as quoted above).
 
 ---
 
@@ -139,7 +136,10 @@ construction, two snippets that had dropped the "350 °C" qualifier —
 they were extended, not explained away.
 
 TriG serialization of A01 (real output of `scripts/nanopub.py`,
-`--created 2026-11-28T00:00:00Z`):
+`--created 2026-11-28T00:00:00Z` — head + assertion graphs excerpted;
+the provenance and publication-info graphs have exactly the shape
+shown in full in `resources/nanopub-format.md`, and the complete file
+is the 17,270-byte output with the sha256 quoted above):
 
 ```trig
 <https://example.org/nanopub/EXAMPLE-sample-paragraph-C/A01> {
@@ -157,21 +157,10 @@ TriG serialization of A01 (real output of `scripts/nanopub.py`,
     ex:confidence "high" .
   <https://example.org/nanopub/EXAMPLE-sample-paragraph-C/A01#assertion> npv:hasCondition "at 350 °C" .
 }
-
-<https://example.org/nanopub/EXAMPLE-sample-paragraph-C/A01#provenance> {
-  <https://example.org/nanopub/EXAMPLE-sample-paragraph-C/A01#assertion> prov:wasDerivedFrom <https://example.org/nanopub/EXAMPLE-sample-paragraph-C/source> ;
-    prov:wasGeneratedBy "nanopublication-builder skill" .
-  <https://example.org/nanopub/EXAMPLE-sample-paragraph-C/A01#assertion> ex:evidenceSnippet "At 350 °C, catalyst Pt/Al2O3 converted 94% of the inlet NO" ;
-    ex:evidencePage 2 ;
-    ex:evidenceSection "Results" ;
-    ex:evidenceParagraph 1 ;
-    ex:evidenceType "text" ;
-    ex:evidenceSupport "direct" .
-}
-
-<https://example.org/nanopub/EXAMPLE-sample-paragraph-C/A01#pubinfo> {
-  <https://example.org/nanopub/EXAMPLE-sample-paragraph-C/A01> dcterms:created "2026-11-28T00:00:00Z"^^xsd:dateTime ;
-    dcterms:creator "nanopublication-builder skill (Bohrium product-arena-09-0e8befd4)" ;
-    ex:sourceFile "sample-paragraph-C.txt" .
-}
 ```
+
+(Provenance graph, verbatim key triples from the same real output:
+`ex:evidenceSnippet "At 350 °C, catalyst Pt/Al2O3 converted 94% of
+the inlet NO"`, `ex:evidencePage 2`, `ex:evidenceSection "Results"`,
+`ex:evidenceParagraph 1`, `ex:evidenceType "text"`,
+`ex:evidenceSupport "direct"`.)
