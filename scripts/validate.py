@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Validate a nanopublication result.json (Python 3 stdlib only).
 
-Checks: JSON parses; required top-level fields; assertion ids unique and
+Checks: JSON parses; required top-level fields; every field the case's
+output_contract requires (--contract, v1.3); assertion ids unique and
 in order; relations in the controlled vocabulary (resources/relations.yaml
 is read when present, otherwise a built-in copy); per-assertion checks
 fields (Q1-Q5 plus Q7 numbers_evidenced); evidence snippets are verbatim
@@ -17,6 +18,8 @@ Usage:
   python3 scripts/validate.py /app/output/result.json --paper /app/work/paper.txt
   python3 scripts/validate.py result.json            # without paper text
   python3 scripts/validate.py result.json --paper paper.txt --target target-paragraph.txt
+  python3 scripts/validate.py result.json --contract /input/case.json
+      # also checks every output_contract field is present (v1.3)
 
 Exit 0 = pass (warnings allowed, printed). Exit 1 = errors found.
 """
@@ -40,10 +43,64 @@ STOPWORDS = {"with", "from", "that", "this", "these", "those", "were",
 
 
 def split_sentences(text):
-    """Naive sentence split for the Q6 coverage check (period / ! / ?)."""
+    """Naive sentence split for the Q6 coverage check (period / ! / ?).
+
+    Abbreviations that end in a period (e.g. "e.g.", "et al.", "Fig.")
+    must not split a sentence: their periods are masked before splitting
+    and restored afterwards (v1.3 fix — the unguarded split produced
+    false coverage warnings that pushed the agent to invent assertions
+    for sentence fragments).
+    """
     flat = re.sub(r"\s+", " ", text).strip()
-    parts = re.split(r"(?<=[.!?])\s+", flat)
-    return [p.strip() for p in parts if len(p.strip()) > 3]
+    masked = flat
+    for abbr in ("e.g.", "i.e.", "et al.", "Fig.", "Figs.", "Eq.",
+                 "Eqs.", "Sec.", "Secs.", "pp.", "Vol.", "No.", "vs.",
+                 "Dr.", "Prof.", "Mr.", "Mrs.", "Ms.", "St.", "U.S.",
+                 "U.K.", "approx.", "cf."):
+        masked = re.sub(re.escape(abbr), abbr.replace(".", "\x00"),
+                        masked, flags=re.IGNORECASE)
+    parts = re.split(r"(?<=[.!?])\s+", masked)
+    return [p.replace("\x00", ".").strip() for p in parts
+            if len(p.strip()) > 3]
+
+
+def contract_fields(contract_path):
+    """Field names a case's output_contract requires in result.json.
+
+    Accepts the shapes a case file may use: a dict of field -> description
+    (with an optional nested "fields"/"required" list or dict), or a list
+    of names (strings, or dicts with a "name"/"field" key). A field spec
+    that is a dict with "required": false is optional and skipped.
+    Returns (fields, error) — error is a message string when the contract
+    cannot be read, else None.
+    """
+    try:
+        raw = json.loads(Path(contract_path).read_text(encoding="utf-8"))
+    except Exception as e:
+        return [], f"contract file does not parse as JSON: {e}"
+    contract = raw.get("output_contract", raw) \
+        if isinstance(raw, dict) else raw
+    if isinstance(contract, dict) and ("fields" in contract
+                                      or "required" in contract):
+        contract = contract.get("fields", contract.get("required"))
+    fields = []
+    if isinstance(contract, dict):
+        for name, spec in contract.items():
+            if isinstance(spec, dict) and spec.get("required") is False:
+                continue
+            fields.append(str(name))
+    elif isinstance(contract, list):
+        for item in contract:
+            if isinstance(item, str):
+                fields.append(item)
+            elif isinstance(item, dict):
+                name = item.get("name") or item.get("field")
+                if name and item.get("required") is not False:
+                    fields.append(str(name))
+    else:
+        return [], "output_contract has an unrecognised shape " \
+                   f"(expected dict or list, got {type(contract).__name__})"
+    return fields, None
 
 
 def numbers_in(text):
@@ -100,6 +157,13 @@ def main(argv):
         else:
             print(f"warning: target file not found: {target_path} "
                   f"(coverage check skipped)")
+    contract_file = None
+    if "--contract" in argv:
+        contract_file = Path(argv[argv.index("--contract") + 1])
+        if not contract_file.exists():
+            print(f"warning: contract file not found: {contract_file} "
+                  f"(output_contract check skipped)")
+            contract_file = None
     errors, warnings = [], []
 
     try:
@@ -115,6 +179,17 @@ def main(argv):
                   "unresolvable", "uncertainty"):
         if field not in data:
             errors.append(f"missing top-level field: {field}")
+    # v1.3: every field the case's output_contract requires must be
+    # present, with the same name. A missing contract field is an error,
+    # not a warning — the platform contract demands all of them.
+    if contract_file is not None:
+        required, cerr = contract_fields(contract_file)
+        if cerr:
+            errors.append(f"contract check failed: {cerr}")
+        for field in required:
+            if field not in data:
+                errors.append(f"missing output_contract field: {field} "
+                              f"(required by {contract_file})")
     if data.get("status") not in ("complete", "partial", "unjudgeable"):
         errors.append(f"bad status: {data.get('status')!r}")
     nps = data.get("nanopublications") or []
