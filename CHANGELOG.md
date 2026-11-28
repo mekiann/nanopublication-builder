@@ -1,6 +1,73 @@
 # CHANGELOG — nanopublication-builder
 
-## v1.2 — 2026-11-28 (current)
+## v1.3 — 2026-11-29 (current)
+
+A fix-and-slim release, deliberately NOT another expansion. The score
+history is v1.0 **70.6667** → v1.1 **66** → v1.2 **63.67**: every round
+that added steps, gates, or worked examples regressed. v1.3 therefore
+adds no new workflow step, no new gate, and no new appendix. It fixes
+two real defects found by auditing v1.2 against its own schema, adds one
+mechanical check, fixes the sentence splitter, and trims redundant text.
+Net agent-read size is roughly unchanged (SKILL.md +1.4 KB for the
+contract rule, `resources/examples.md` −0.6 KB of duplicated TriG dumps).
+
+### What changed
+- **Fixed stale 5-check example JSON (SKILL.md Step 5; README minimal
+  example).** Both showed a `checks` object with only five fields,
+  missing `numbers_evidenced` — while `resources/schema.json` requires
+  all six and `scripts/validate.py` ERRORS on a missing one
+  (`checks.numbers_evidenced must be 'pass' or 'fail'`). An agent that
+  copied the Skill's own example output verbatim failed validation and
+  burned budget in a fix loop. Both examples now show all six checks
+  plus the `reason` field the schema documents. (The README example
+  already had the sixth check; only SKILL.md was stale.)
+- **New `validate.py --contract <case.json>` output-contract check
+  (`scripts/validate.py`, SKILL.md Steps 4–5, `resources/quality-checks.md`,
+  `resources/step-checklist.md`).** The Harbor runtime contract requires
+  `result.json` to carry every `output_contract` field, but v1.2 only
+  stated this in prose — nothing caught a forgotten contract field before
+  submission. The validator now errors (exit 1) on any missing contract
+  field, accepting dict, list, and nested `required` contract shapes, and
+  honouring an explicit `"required": false`. SKILL.md Step 5 gains the
+  contract-merge rule: contract fields are added verbatim *in addition
+  to* the schema fields, never by renaming a schema field; an
+  undeterminable value is `null` + an `unresolvable` note, never omitted.
+- **Fixed the Q6 sentence splitter for abbreviations
+  (`scripts/validate.py`).** The naive split on `(?<=[.!?])\s+` cut
+  sentences at "e.g.", "i.e.", "et al.", "Fig." — producing false
+  coverage warnings that pushed the agent to invent assertions for
+  sentence fragments. Abbreviation periods are now masked before
+  splitting. Verified: a paragraph with Fig./e.g./i.e./et al. splits
+  into 4 sentences, not 7 fragments.
+- **Trimmed redundant TriG dumps (`resources/examples.md`,
+  Appendices B and C).** The full four-graph dumps duplicated the worked
+  mini-example already given in full in `resources/nanopub-format.md`;
+  both are now short excerpts with the full outputs still identified by
+  their verified sha256. All 20 labelled assertions and all three worked
+  examples' assertion lists are unchanged.
+- **Real-paper end-to-end run (README.md).** Vaswani et al. (2017),
+  "Attention Is All You Need", arXiv:1706.03762, Section 7 Conclusion
+  (5 paragraphs, 8 sentences), text as printed in the arXiv HTML layer
+  fetched 2026-11-29 → 12 assertions, validate 0 errors / 0 warnings,
+  coverage 8/8, contract check passed, TriG 12 nanopublications /
+  232 triples / 25,986 bytes, sha256
+  `68fee87b024bb0853c7471733037e28be24bdd621028bbf635ed39319c9f83a8`,
+  byte-identical on re-run with a pinned timestamp. Negative tests:
+  deleting `change_log` → contract error, exit 1; dropping A12 →
+  Q6 coverage warning, exit 0.
+
+### What v1.3 deliberately does NOT change
+- No new split/evidence/quality rule, no new worked example, no new
+  checklist run. The v1.2 hypothesis — added workload inside the fixed
+  budget (64 requests / 900 s) costs core quality — is now supported by
+  two consecutive regressions, so v1.3 spends its budget on making the
+  existing core harder to get wrong (mechanical checks) instead of
+  adding judgement work.
+- Q6 coverage and Q7 numbers checks are kept (they are validator-side,
+  cheap, and caught real errors during construction in v1.2 and v1.3);
+  only their false-positive source (the splitter) was fixed.
+
+## v1.2 — 2026-11-28 (scored 63.67, attempt 116471 — regressed vs v1.0)
 
 Built on v1.0 (the 70.67-point version), keeping the good parts of v1.1
 (TriG serialization, second worked example) and removing the part most
