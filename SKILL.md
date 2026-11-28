@@ -144,8 +144,15 @@ named failure modes:
 Then run the mechanical validator (it never passes a bad export silently):
 
 ```bash
-python3 scripts/validate.py /app/output/result.json --paper /app/work/paper.txt
+python3 scripts/validate.py /app/output/result.json --paper /app/work/paper.txt --target /app/work/target-paragraph.txt --contract /input/case.json
 ```
+
+The `--target` flag checks coverage (Q6); the `--contract` flag (v1.3)
+checks that every field the case's `output_contract` requires is present
+in `result.json` with the same name — a missing contract field is an
+error, because the platform contract demands all of them. If the case
+supplies no `output_contract`, omit `--contract`; the schema fields are
+still checked.
 
 Fix every `error`; explain every `warning` in `uncertainty`. Re-run until
 the validator exits 0. The validator checks: JSON parses; schema fields and
@@ -171,7 +178,8 @@ Top-level shape (plus every field the case's `output_contract` requires):
     "support": "direct" }, "confidence": "high",
     "checks": { "over_broad": "pass", "evidence_sufficient": "pass",
     "relation_correct": "pass", "subject_correct": "pass",
-    "source_present": "pass" } } ],
+    "source_present": "pass", "numbers_evidenced": "pass",
+    "reason": "all checks pass" } } ],
   "source": { "title": "…", "authors": ["…"], "year": 2024,
     "venue": null, "doi": null, "version": "unknown",
     "source_file": "paper.pdf" },
@@ -181,6 +189,20 @@ Top-level shape (plus every field the case's `output_contract` requires):
   "change_log": [ { "step": "…", "note": "…" } ]
 }
 ```
+
+**Output-contract merge rule (v1.3).** The case's `output_contract`
+outranks this Skill's fixed field list for *top-level* fields: copy
+every contract field name verbatim into `result.json` **in addition to**
+the schema fields above — never rename a schema field to match a
+contract name, and never drop a schema field because the contract does
+not list it. If a contract field's value cannot be determined from the
+supplied material, put `null` (or `[]` for a list field) and explain it
+in `unresolvable` — a missing contract field fails `validate.py
+--contract`, an honest `null` does not. Record the merge in
+`change_log` (which contract fields were added beyond the schema, if
+any). The validator's `--contract` flag checks this mechanically (Step
+4); a contract field that duplicates a schema field is the same field,
+not two.
 
 - `status: "complete"` only when every assertion has direct or indirect
   evidence and all checks pass. Otherwise `"partial"` (some assertions
@@ -289,8 +311,9 @@ and decisions in `change_log`. If a check fails here, correct
   example with table evidence and a causal chain (Appendix C).
 - `scripts/extract.py` — PDF → text extractor (pdftotext if present, else
   honest failure). Python 3 stdlib only.
-- `scripts/validate.py` — schema + verbatim-evidence + dedup validator.
-  Python 3 stdlib only; exit 0 = pass.
+- `scripts/validate.py` — schema + verbatim-evidence + dedup validator,
+  plus coverage (Q6, `--target`) and output-contract (`--contract`,
+  v1.3) checks. Python 3 stdlib only; exit 0 = pass.
 - `scripts/nanopub.py` — `result.json` → TriG serializer (head / assertion /
   provenance / publication-info graphs per nanopublication) with a built-in
   self-check. Python 3 stdlib only; exit 0 = written and self-checked.
