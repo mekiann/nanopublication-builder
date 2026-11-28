@@ -92,9 +92,12 @@ note the merge in `change_log`. Near-duplicates differing by a qualifier or
 a number are NOT duplicates — keep both.
 
 ## Self-check the agent must run before finishing
-1. `python3 scripts/validate.py /app/output/result.json --paper /app/work/paper.txt --target /app/work/target-paragraph.txt`
+1. `python3 scripts/validate.py /app/output/result.json --paper /app/work/paper.txt --target /app/work/target-paragraph.txt --contract /input/case.json`
    exits 0 with no unexplained warnings (coverage Q6 and numbers Q7
-   warnings included).
+   warnings included) and no missing `output_contract` field (v1.3:
+   a missing contract field is an error — add the field verbatim, or
+   `null` + an `unresolvable` note if its value cannot be determined,
+   never omit it; see SKILL.md Step 5, contract-merge rule).
 2. Every assertion can be checked by a stranger in under a minute from its
    location fields alone (spot-check two at random).
 3. No assertion text equals a whole paragraph (Q1 guard — the validator
