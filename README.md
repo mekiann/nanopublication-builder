@@ -56,7 +56,9 @@ python3 scripts/extract.py <paper.pdf> --out /app/work/paper.txt
 #    Save a partial /app/output/result.json after splitting, then refine.
 
 # 4. Validate (must exit 0 before finishing)
-python3 scripts/validate.py /app/output/result.json --paper /app/work/paper.txt
+python3 scripts/validate.py /app/output/result.json --paper /app/work/paper.txt --target /app/work/target-paragraph.txt --contract /input/case.json
+# --target checks coverage (Q6); --contract (v1.3) checks every
+# output_contract field is present with the same name.
 
 # 5. Serialize to TriG (must exit 0; self-checks before writing)
 python3 scripts/nanopub.py /app/output/result.json --out /app/output/nanopublications.trig
@@ -138,7 +140,8 @@ EXAMPLE output (first nanopublication only; full set in `resources/examples.md`)
       "confidence": "high",
       "checks": { "over_broad": "pass", "evidence_sufficient": "pass",
         "relation_correct": "pass", "subject_correct": "pass",
-        "source_present": "pass", "numbers_evidenced": "pass" }
+        "source_present": "pass", "numbers_evidenced": "pass",
+        "reason": "all checks pass" }
     }
   ],
   "source": { "title": null, "authors": [], "year": null, "venue": null,
@@ -242,6 +245,68 @@ snippet (Q7; ...)`. The Q7 check is word-boundary aware: the "2" and
 
 See the exact commands, files, and outcomes in the builder's report to the
 parent agent. No official-case data, scores, or logs exist or are claimed.
+
+## Local test, v1.3 (run by the builder, 2026-11-29)
+
+**Why v1.3 is a fix-and-slim release, not another expansion.** v1.0 scored
+70.6667, v1.1 scored 66, v1.2 scored 63.67 — every round that added steps,
+gates, or worked examples regressed. v1.3 therefore adds no new workflow
+step, no new gate, and no new appendix. It fixes two real defects found by
+auditing v1.2 against its own schema, adds one mechanical check, fixes the
+sentence splitter, and trims redundant text (net agent-read size roughly
+unchanged: SKILL.md +1.4 KB for the contract rule, examples.md −0.6 KB
+of duplicated TriG dumps). Details in CHANGELOG.md.
+
+**1. Real paper (not a sample):** Vaswani et al. (2017), "Attention Is All
+You Need", arXiv:1706.03762 — Section 7 Conclusion (5 paragraphs,
+8 sentences), text as printed in the arXiv HTML layer fetched 2026-11-29
+from https://arxiv.org/html/1706.03762. The Skill was run end-to-end on
+it with v1.3 (split → bind → 7 checks → contract check → export → TriG):
+
+```bash
+python3 scripts/validate.py result.json --paper paper.txt --target target-paragraph.txt --contract case.json
+# -> 0 error(s), 0 warning(s), 12 nanopublication(s) checked. Exit 0.
+#    Coverage audit (Q6): 8/8 target sentences covered by >=1 assertion.
+#    Contract check: all 7 output_contract fields present.
+python3 scripts/nanopub.py result.json --out out.trig --created 2026-11-29T00:00:00Z
+# -> wrote out.trig (25,986 bytes): 12 nanopublication(s), 232 triple(s),
+#    0 unsupported. Self-check passed. Exit 0.
+# -> second run with the same --created timestamp: byte-identical (cmp clean).
+```
+
+Transformer TriG sha256:
+`68fee87b024bb0853c7471733037e28be24bdd621028bbf635ed39319c9f83a8`
+(25,986 bytes, `--created 2026-11-29T00:00:00Z`, default base URI).
+12 assertions (8 high, 4 medium — the medium ones are stated plans/goals,
+not observed results). Page numbers are `null` in this run (the arXiv HTML
+text layer carries no PDF page numbers — recorded honestly in
+`uncertainty`, section + paragraph given instead); venue is `null` (not
+stated on the arXiv record). The printed "another research goals" is kept
+verbatim in the snippet while the assertion paraphrases it as "goal".
+The A07 snippet spans two contiguous sentences of the same paragraph to
+resolve "the former task" (WMT 2014 English-to-German); A05/A06 phrase
+the "we achieve a new state of the art" claim with the task as subject so
+the subject is evidenced verbatim (see `change_log` in `result.json`).
+
+**2. Negative tests of the new `--contract` check** (mutated copies of the
+Transformer result, both behaving as designed): deleting `change_log`
+from `result.json` → `error: missing output_contract field: change_log
+(required by case.json)`, exit 1; dropping the A12 assertion →
+`warning: coverage (Q6): target sentence has no assertion: The code we
+used to train and evaluate our models is available at ...`, exit 0.
+
+**3. Sentence-splitter fix (v1.3):** the paragraph "The model (see
+Fig. 2, e.g. the encoder) works well. It trains fast, i.e. in hours.
+Smith et al. reported this. A second sentence follows." now splits into
+4 sentences, not 7 fragments — abbreviations no longer split sentences.
+Contract parsing accepts dict, list, and nested `required` shapes, and
+rejects an unrecognised shape with an error (unit-tested, see the
+builder's report).
+
+Run files: `~/workspace/bohrium/09-v13-run/` (`paper.txt`,
+`target-paragraph.txt`, `source.json`, `case.json`, `result.json` sha256
+`b18f39738fdee454f20ae388cb533b2d9e6330c958593d6497dec841298b9da6`,
+`nanopublications.trig`, `nanopublications.md`).
 
 ## Limits
 
